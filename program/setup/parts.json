@@ -1,0 +1,18 @@
+{
+  "about": "What both scripts download besides Portal, written into them by release.ts. The checksums are Canonical's own release files.",
+  "ubuntu": { "version": "26.04", "mb": 930 },
+  "multipass": {
+    "version": "1.17.2",
+    "from": "https://github.com/canonical/multipass/releases/download",
+    "mac": {
+      "file": "mac-Darwin.pkg",
+      "mb": 163,
+      "sha256": "87bea28b67857eda23d61a5c5133dfd08da6bd082002d44585aa02bbb46dff0a"
+    },
+    "windows": {
+      "file": "win-win64.msi",
+      "mb": 79,
+      "sha256": "f4e5e1c0055d3a8c87db14b28681a4980f131013c8ca6a751b28a4a956b0b837"
+    }
+  }
+}

@@ -24,8 +24,13 @@ def run(data, expected=0):
 for bad in (None, {}, [], dict(sample, extra="invalid")):
     run(bad, 2)
 assert run(sample)["summary"].startswith("WAIT")
-assert run(dict(sample, next=["test/menu.js"]))["summary"].startswith("RUN")
+assert run(dict(sample, next=["docs/intro.md"]))["summary"].startswith("RUN")
+assert run(dict(active=["src/menu/**", "docs"], next=["test/a", "src/menu/title.js"]))["summary"] == "WAIT · active #1 overlaps next #2"
+assert run(dict(active=["src/menu/title.js"], next=["a", "src"]))["summary"] == "WAIT · active #1 overlaps next #2"
+assert run(dict(active=["src/menu"], next=["src/menu2.js"]))["summary"].startswith("WAIT")
+shown = subprocess.run([sys.executable, "-B", root / "plan.py", "--inspect"], cwd=root, capture_output=True, text=True)
+assert shown.returncode == 0 and "menu" not in shown.stdout, shown
 assert run(dict(active=["a", "b/c"], next=["B"]))["summary"].startswith("WAIT")
 for bad in ([], ["../file"], ["/root"], ["a/./b"], ["a//b"], [1], ["a[b]"]):
     run(dict(sample, next=bad), 2)
-print("Overlap, disjoint edits and unsafe paths passed")
+print("Overlap, reported indexes, disjoint edits, hidden paths and unsafe paths passed")

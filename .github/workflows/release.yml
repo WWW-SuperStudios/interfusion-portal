@@ -1,0 +1,53 @@
+name: Release
+# Started by a person, for the version that program/package.json names. Everything is tried first.
+# npm: with a trusted publisher (docs.npmjs.com/trusted-publishers), so no token is kept anywhere.
+# It is set up once at npmjs.com for the package `interfusion`: this repository, release.yml, and the
+# environment `npm`.
+on:
+  workflow_dispatch:
+    inputs:
+      npm:
+        description: Publish to npm too
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency: { group: release, cancel-in-progress: false }
+
+jobs:
+  test:
+    uses: ./.github/workflows/test.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: release }
+      - name: The files are the ones that were tried
+        run: cd release && sha256sum --check SHA256SUMS
+      - name: Publish the release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          version=$(node -p "require('./program/package.json').version")
+          if gh release view "v$version" >/dev/null 2>&1; then echo "v$version is there already."; exit 1; fi
+          gh release create "v$version" release/* --target "$GITHUB_SHA" --title "Portal $version" --generate-notes
+
+  npm:
+    needs: release
+    if: inputs.npm
+    runs-on: ubuntu-24.04
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26.14.0, registry-url: "https://registry.npmjs.org" }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: release }
+      - run: npm publish ./release/interfusion-*.tgz --access public

@@ -1,0 +1,29 @@
+#cloud-config
+# The system inside the space. Agents have admin rights in it, and none outside.
+package_update: true
+packages: [git, curl, ca-certificates, bubblewrap, socat, ripgrep, unzip]
+write_files:
+  # A fence, not a wall: an agent with admin rights in here can take it away. It keeps everything
+  # else from talking to other devices in this network by accident or by a trick.
+  - path: /etc/nftables.conf
+    content: |
+      #!/usr/sbin/nft -f
+      flush ruleset
+      table inet portal {
+        set near4 { type ipv4_addr; flags interval; elements = { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16 } }
+        set near6 { type ipv6_addr; flags interval; elements = { fc00::/7, fe80::/10 } }
+        chain fence {
+          ct state established,related accept
+          # Names, an address of its own, and home, which listens on one port everywhere.
+          udp dport { 53, 67, 547, 5353, 41641, 41733 } accept
+          tcp dport { 53, 41733 } accept
+          icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit } accept
+          ip daddr @near4 reject
+          ip6 daddr @near6 reject
+        }
+        chain out { type filter hook output priority 0; oifname "en*" jump fence; oifname "eth*" jump fence; oifname "tailscale*" jump fence; }
+        chain through { type filter hook forward priority 0; oifname "en*" jump fence; oifname "eth*" jump fence; oifname "tailscale*" jump fence; }
+      }
+runcmd:
+  - systemctl enable --now nftables
+  - loginctl enable-linger ubuntu

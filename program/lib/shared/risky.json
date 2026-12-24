@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "_about": "What is risky enough to ask the person first. Each pattern is matched at the start of one normalised command (no env assignments, no npx or pnpm exec, no bash -c, python3 -m x as x, program path as its name). Which kind of work a command is belongs to the run door (`door classify`), not here.",
+  "risky": [
+    {
+      "why": "Overwrites or deletes work on a git remote",
+      "match": [
+        "^git( -C \\S+)? push\\b.* (-f|--force(-with-lease)?(=\\S+)?|--delete|--mirror|:\\S+)( |$)"
+      ]
+    },
+    {
+      "why": "Throws away uncommitted work",
+      "match": [
+        "^git( -C \\S+)? (reset --hard|clean -\\S*f)\\b"
+      ]
+    },
+    {
+      "why": "Deletes a whole folder of yours",
+      "match": [
+        "^rm( -\\S+)* -\\S*[rR]\\S*( -\\S+)* [\"']?(/|~|\\$HOME|\\.\\.?|\\*)/?\\*?[\"']?( |$)"
+      ]
+    },
+    {
+      "why": "Deploys or publishes something others can see",
+      "match": [
+        "^(vercel|netlify|wrangler|fly|flyctl|railway|firebase|eas)( \\S+)*? (deploy|publish|submit|--prod)\\b",
+        "^(npm|pnpm|yarn|bun|vp|cargo)( run)? (deploy|release|publish)(:\\S+)?( |$)",
+        "^gh release create\\b"
+      ]
+    },
+    {
+      "why": "Deletes, renames or exposes a repository",
+      "match": [
+        "^gh repo (delete|rename|archive)\\b",
+        "^gh repo edit\\b.*--visibility"
+      ]
+    },
+    {
+      "why": "Changes or destroys live infrastructure",
+      "match": [
+        "^(terraform|tofu) (apply|destroy)\\b",
+        "^kubectl delete\\b"
+      ]
+    },
+    {
+      "why": "Runs as the administrator",
+      "match": [
+        "^sudo "
+      ]
+    }
+  ]
+}

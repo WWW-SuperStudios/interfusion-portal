@@ -1,0 +1,23 @@
+{
+  "name": "interfusion-portal",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Let Claude Code and Codex work on your other computers",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts dist",
+    "release": "node scripts/release.ts ../release"
+  },
+  "dependencies": {
+    "effect": "4.2.0",
+    "jsonc-parser": "3.3.1",
+    "smol-toml": "1.9.1"
+  },
+  "devDependencies": {
+    "rolldown": "1.5.1"
+  }
+}
