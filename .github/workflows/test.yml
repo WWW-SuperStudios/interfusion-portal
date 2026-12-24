@@ -1,0 +1,178 @@
+name: Test
+# Runs the scripts on real systems. What a hosted machine can do, as GitHub says it:
+# docs.github.com/en/actions/reference/runners/github-hosted-runners
+# - Macs with Apple's processors start no virtual machine ("Nested-virtualization is not supported").
+# - Linux on Intel has /dev/kvm, and Windows its own hypervisor, but GitHub promises neither. So the
+#   tries with a real space may fail without failing the whole, and say so.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26.14.0 }
+      - run: npm ci
+        working-directory: program
+      - name: Read the scripts for mistakes
+        run: |
+          sh -n program/setup/portal.sh && dash -n program/setup/portal.sh
+          shellcheck --severity=warning --shell=sh program/setup/*.sh
+          shellcheck --severity=warning --shell=sh --exclude=SC1091,SC2034 program/try/*.sh
+      - name: Build all of a release
+        run: node program/scripts/release.ts release
+      - name: The planning skill still works
+        run: python3 -B test.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: release, path: release, if-no-files-found: error }
+
+  whole:
+    name: A whole Linux computer (${{ matrix.on }})
+    needs: build
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-24.04, ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: release }
+      - run: |
+          sudo loginctl enable-linger "$USER"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+          sh program/try/whole.sh release
+
+  sealed:
+    name: A sealed space on Linux
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # GitHub does not promise /dev/kvm. A failure here is to be read, and stops no release by itself.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: release }
+      - name: Make room, and let this account use the virtual machines
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          ls -l /dev/kvm && sudo chmod 666 /dev/kvm
+          sudo loginctl enable-linger "$USER"
+      # Multipass answers only the group sudo there, and an account is in a new group from its next sign-in.
+      - run: |
+          sudo usermod -aG sudo "$USER"
+          sudo -u "$USER" env "HOME=$HOME" "PATH=$PATH" "XDG_RUNTIME_DIR=/run/user/$(id -u)" "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" sh program/try/sealed.sh release
+
+  mac:
+    name: macOS (${{ matrix.on }})
+    needs: build
+    strategy: { fail-fast: false, matrix: { on: [macos-26, macos-15, macos-15-intel] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: release }
+      - run: sh program/try/mac.sh release
+
+  windows:
+    name: Windows (${{ matrix.on }})
+    needs: build
+    strategy: { fail-fast: false, matrix: { on: [windows-2025, windows-2022] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: release }
+      - shell: powershell
+        run: ./program/try/windows.ps1 release
+
+  windows-sealed:
+    name: A sealed space on Windows
+    needs: build
+    runs-on: windows-2025
+    timeout-minutes: 45
+    # GitHub does not promise virtual machines inside its own.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: release }
+      - name: Make room
+        shell: powershell
+        run: |
+          # Tools that nothing here uses, and that take most of the disk of a hosted Windows.
+          foreach ($one in 'C:\Android', 'C:\hostedtoolcache\windows\CodeQL', "$env:ProgramFiles\Microsoft Visual Studio", "$env:ProgramFiles\Unity Hub", 'C:\ghcup', 'C:\msys64') {
+            if (Test-Path $one) { cmd /c rd /s /q $one }
+          }
+          '{0:n0} GB free' -f ((Get-PSDrive C).Free / 1GB)
+      - shell: powershell
+        run: ./program/try/windows.ps1 release -Sealed
+
+  ways-in:
+    name: The other ways in (${{ matrix.on }})
+    needs: build
+    strategy: { fail-fast: false, matrix: { on: [ubuntu-24.04, macos-15, windows-2025] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_ANALYTICS: 1 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26.14.0 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release, path: release }
+      - name: Make room
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          # Tools that nothing here uses, and that take most of the disk of a hosted Windows.
+          foreach ($one in 'C:\Android', 'C:\hostedtoolcache\windows\CodeQL', "$env:ProgramFiles\Microsoft Visual Studio", "$env:ProgramFiles\Unity Hub", 'C:\ghcup', 'C:\msys64') {
+            if (Test-Path $one) { cmd /c rd /s /q $one }
+          }
+          '{0:n0} GB free' -f ((Get-PSDrive C).Free / 1GB)
+      - name: npm
+        shell: bash
+        run: |
+          npm install --global ./release/interfusion-*.tgz
+          interfusion portal help | grep "sealed space"
+          interfusion portal --dry-run --mine --cpus 1 --memory 4 --disk 20 ip1_madeup | tee dry.txt
+          grep "multipass launch" dry.txt
+          npm rm --global interfusion
+      - name: Homebrew, from a tap on this computer
+        if: runner.os == 'macOS'
+        run: |
+          brew tap-new --no-git try/local
+          sed "s#url \".*\"#url \"file://$PWD/release/portal.sh\"#" release/interfusion-portal.rb >"$(brew --repository try/local)/Formula/interfusion-portal.rb"
+          brew install try/local/interfusion-portal
+          brew test try/local/interfusion-portal
+          brew uninstall interfusion-portal
+      - name: Scoop, from a manifest on this computer
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          Invoke-Expression "& {$(Invoke-RestMethod get.scoop.sh)} -RunAsAdmin"
+          $env:Path = "$env:USERPROFILE\scoop\shims;$env:Path"
+          $server = Start-Process python -PassThru -ArgumentList '-m', 'http.server', '8099', '--directory', 'release'
+          (Get-Content release/interfusion-portal.json -Raw) -replace '"url": "https://[^"]*/portal.ps1",\s+"hash"', '"url": "http://localhost:8099/portal.ps1", "hash"' | Set-Content try-portal.json
+          scoop install "$PWD\try-portal.json"
+          $said = & interfusion-portal help *>&1 | Out-String
+          if ($said -notmatch 'sealed space') { $said; exit 1 }
+          scoop uninstall try-portal
+          Stop-Process $server
+      - name: From source
+        if: runner.os != 'Windows'
+        run: |
+          cd program && npm ci && node scripts/release.ts ../own --here
+          INTERFUSION_PORTAL_RELEASES="$PWD/../own" sh ../own/portal.sh help | grep "sealed space"
