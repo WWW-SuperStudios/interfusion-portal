@@ -1,5 +1,7 @@
 # Interfusion Portal
 
+Portal is no longer kept up. The last version still works as it is.
+
 Let Claude Code and Codex work on your other computers: a spare Mac, a Windows PC overnight, a Linux box.
 
 One computer is a **home**. It sends work. The others are **helpers**. They take it, in a small Linux of
@@ -8,7 +10,7 @@ the commits come back as a branch. A helper needs no account at GitHub, no SSH a
 
 ## Start
 
-On the computer you work at (macOS or Linux). With the Interfusion app you have this already: HQ, Portal, Add a computer.
+On the computer you work at (macOS or Linux).
 
 ```sh
 curl -fsSL https://github.com/WWW-SuperStudios/interfusion-portal/releases/latest/download/portal.sh | sh -s -- home
@@ -38,8 +40,6 @@ All of them start the same script. Nothing else is in them.
 
 | Way         | In                                                                                                                      | Out                                                                    |
 | ----------- | ----------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| npm         | `npx interfusion portal <invitation>` or `npm i -g interfusion`                                                         | `npx interfusion portal remove`, then `npm rm -g interfusion`          |
-| Homebrew    | `brew install www-superstudios/tap/interfusion-portal`                                                                  | `interfusion-portal remove`, then `brew uninstall interfusion-portal`  |
 | Scoop       | `scoop install https://github.com/WWW-SuperStudios/interfusion-portal/releases/latest/download/interfusion-portal.json` | `interfusion-portal remove`, then `scoop uninstall interfusion-portal` |
 | From source | see below                                                                                                               | `interfusion-portal remove`                                            |
 
@@ -92,8 +92,6 @@ files are `SKILL.md`, `plan.py`, `example.json` and `test.py`.
 
 ## Changes
 
-Portal is part of Interfusion, and its source here is written out from there with each release. So
-issues and pull requests are welcome, and we bring what we take into the source ourselves: a change
-made only here would be gone with the next release. Your commit is named in ours.
+This repository is archived: it takes no issues or pull requests. The licence lets you fork it and carry on.
 
 MIT. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

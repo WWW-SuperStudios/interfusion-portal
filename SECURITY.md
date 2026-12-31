@@ -1,6 +1,6 @@
 # Security
 
-Report a weakness in private: the Security tab of this repository, "Report a vulnerability".
+Portal is no longer kept up. A weakness found from now on is not fixed here, so weigh that before you use it.
 
 ## Who is trusted with what
 
